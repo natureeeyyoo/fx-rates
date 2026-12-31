@@ -57,6 +57,13 @@ jobs:
           if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
           git commit -m "data: 자동 갱신 $(TZ=Asia/Seoul date +%F)"
           git push origin HEAD:main
+      # 브라우저가 이전 js·css를 섞어 쓰지 않도록 파일 주소에 버전을 붙인다(배포본에만, 커밋하지 않음).
+      - name: Stamp version
+        run: |
+          V=$(git rev-parse --short HEAD)
+          sed -i -E "s/(app\.js|style\.css)\"/\1?v=$V\"/" index.html
+          sed -i -E "s#(from '\./[a-z]+\.js)'#\1?v=$V'#" app.js chart.js
+          grep -q "app.js?v=$V" index.html && grep -q "style.css?v=$V" index.html && [ "$(grep -c "?v=$V'" app.js)" = 3 ] && grep -q "calc.js?v=$V" chart.js
       - uses: actions/upload-pages-artifact@v4
         with:
           path: .
