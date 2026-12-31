@@ -17,15 +17,25 @@ function ticks(lo, hi) {
   const out = []; for (let t = Math.floor(lo / step) * step; t < hi + step; t += step) out.push(+t.toFixed(8)); return out;
 }
 
-export function drawChart(root, data, state, nameOf, fmt, size = {}) {
+export function drawChart(root, data, state, nameOf, fmt, onBasis, size = {}) {
+  const focused = root.contains(document.activeElement) && document.activeElement.dataset.basis;
   root.replaceChildren();
   const { months, indexed, basis, series } = chartSeries(data, state);
   const live = series.filter(s => s.points.some(v => v != null));
-  root.hidden = !state.x || !live.length;
+  root.hidden = !state.x || !state.g.length;
   if (root.hidden) return;
   const onlyDxy = live.length === 1 && live[0].code === DXY;
   const unit = onlyDxy ? '' : basis === 'krw' ? ' · 원화 기준' : ' · 달러 기준';
-  root.append(html('h2', '', indexed ? `환율 추이 (${ymText(months[0])} = 100${unit})` : `${nameOf(live[0].code)} 환율 추이${unit.replace(' · ', ', ')}`));
+  const head = html('div', 'chart-head'); root.append(head);
+  head.append(html('h2', '', !live.length ? `${series.map(s => nameOf(s.code)).join('·')}: 이 기준으로 그릴 값이 없습니다` : indexed ? `환율 추이 (${ymText(months[0])} = 100${unit})` : `${nameOf(live[0].code)} 환율 추이${unit.replace(' · ', ', ')}`));
+  if (!onlyDxy) {
+    const seg = html('div', 'seg');
+    for (const [k, t] of [['krw', '원화 기준'], ['usd', '달러 기준']]) {
+      const b = html('button', '', t); b.type = 'button'; b.dataset.basis = k; b.setAttribute('aria-pressed', String(k === basis)); b.onclick = () => onBasis(k); seg.append(b);
+    }
+    head.append(seg); if (focused) seg.querySelector(`[data-basis="${focused}"]`).focus();
+  }
+  if (!live.length) return;
   if (live.length > 1) {
     const legend = html('div', 'legend');
     for (const s of live) {

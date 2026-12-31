@@ -33,10 +33,16 @@ export default {
     eq(keys('right'), ['202511', '202512', '2025q4', '2025y1', '202601', '202602', '2026q1', '2026y1']);
     eq(c.periods(data, st('r=202501-202506&a=q,h&p=right')).map(x => x.key).slice(-3), ['2025q1', '2025q2', '2025h1']);
   },
+  '그래프 기준은 표와 따로 고른다': () => {
+    const s = c.chartSeries(data, st('b=krw&k=usd&g=JPY&r=202401-202401'));
+    eq([s.basis, s.series[0].points], ['usd', [125]]);
+    eq(c.chartSeries(data, st('b=usd&k=krw&g=JPY&r=202401-202401')).series[0].points, [800]);
+  },
+  '그래프 기준이 없는 예전 링크는 표 기준을 따른다': () => { eq(st('b=usd').k, 'usd'); eq(st('b=both').k, 'krw'); eq(st('k=x').k, 'krw'); },
   '위치가 없는 예전 링크는 기본 위치로 열린다': () => eq(st('c=USD&a=q').p, 'mid'),
   '분기 평균은 표시 기간과 무관하게 석 달 전체': () => eq(c.periods(data, st('r=202603-202603&a=q'))[1].months, ['202601', '202602', '202603']),
   '최근 2년은 달력 기준': () => eq(c.resolveRange(data, '2'), ['202501', '202611']),
-  '링크 왕복': () => { const t = 'c=JPY,USD&b=krw&r=202501-202606&m=&a=h&p=left&d=3&x=0&g=DXY,USD'; eq(c.encodeState(st(t)), t); },
+  '링크 왕복': () => { const t = 'c=JPY,USD&b=krw&r=202501-202606&m=&a=h&p=left&d=3&x=0&k=usd&g=DXY,USD'; eq(c.encodeState(st(t)), t); },
   '손상된 링크는 기본값': () => {
     eq(st('c=ZZZ,<b>&b=x&r=202613-202601&m=foo&a=zz&p=top&d=99&g=NOPE'), st(''));
     eq(st('r=202701-202702').r, '2'); eq(st('c=USD,ZZZ,USD').c, ['USD']);

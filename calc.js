@@ -1,7 +1,7 @@
 // 화면과 무관한 계산과 상태 처리. data = data/rates.json 내용.
 export const DXY = 'DXY';
 export const MAX_CHART = 6;
-export const DEFAULT_VIEW = 'c=TRY,USD,BRL,CNY,JPY,EUR,CZK,CHF,RUB,INR,MXN&b=both&r=2&m=yoy&a=q,y&p=mid&d=2&x=1&g=USD,EUR,JPY,CNY';
+export const DEFAULT_VIEW = 'c=TRY,USD,BRL,CNY,JPY,EUR,CZK,CHF,RUB,INR,MXN&b=both&r=2&m=yoy&a=q,y&p=mid&d=2&x=1&k=krw&g=USD,EUR,JPY,CNY';
 const BASES = ['both', 'usd', 'krw'], CMPS = ['mom', 'qoq', 'yoy'], AVGS = ['q', 'h', 'y'], PLACES = ['mid', 'left', 'right'];
 
 export function shift(ym, n) {
@@ -74,7 +74,7 @@ export function periods(data, state) {
 }
 
 export function encodeState(s) {
-  return `c=${s.c.join(',')}&b=${s.b}&r=${s.r}&m=${s.m.join(',')}&a=${s.a.join(',')}&p=${s.p}&d=${s.d}&x=${s.x ? 1 : 0}&g=${s.g.join(',')}`;
+  return `c=${s.c.join(',')}&b=${s.b}&r=${s.r}&m=${s.m.join(',')}&a=${s.a.join(',')}&p=${s.p}&d=${s.d}&x=${s.x ? 1 : 0}&k=${s.k}&g=${s.g.join(',')}`;
 }
 
 /** 잘못된 항목은 버리고 base 값으로 채운다 */
@@ -101,6 +101,8 @@ export function decodeState(text, data, base = null) {
     p: one('p', v => PLACES.includes(v)),
     d: +one('d', v => /^[0-4]$/.test(v)),
     x: q.has('x') ? q.get('x') === '1' : fb?.x ?? true,
+    // k = 그래프 기준. k가 없던 때의 링크는 표 기준을 따라가던 동작을 유지한다.
+    k: ['krw', 'usd'].includes(q.get('k')) ? q.get('k') : q.has('b') ? (q.get('b') === 'usd' ? 'usd' : 'krw') : fb?.k,
     g: list('g', c => known.has(c) || c === DXY, true).slice(0, MAX_CHART),
   };
 }
@@ -114,7 +116,7 @@ export function move(list, from, to) {
 
 /** 그래프 계열. 2개 이상이면 첫 값=100 지수 */
 export function chartSeries(data, state) {
-  const [from, to] = resolveRange(data, state.r), basis = state.b === 'usd' ? 'usd' : 'krw', months = [];
+  const [from, to] = resolveRange(data, state.r), basis = state.k, months = [];
   for (let m = from; m <= to; m = shift(m, 1)) months.push(m);
   const indexed = state.g.length > 1;
   const series = state.g.map(code => {

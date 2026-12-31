@@ -10,6 +10,9 @@ let data, state, base, editing = false;
 const h = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const k in props) k in e && k !== 'list' ? e[k] = props[k] : e.setAttribute(k, props[k]); e.append(...kids); return e; };
 const info = code => data.currencies.find(c => c.code === code);
 const nameOf = code => code === C.DXY ? '달러인덱스' : info(code).name;
+// 달러 기준 그래프에서 USD 계열은 원/달러이므로 표와 같이 '한국'으로 부른다.
+const chartName = code => code === 'USD' && state.k === 'usd' ? '한국' : nameOf(code);
+const chart = size => drawChart($('chart'), data, state, chartName, fmt, k => { state.k = k; render(); }, size);
 const fmt = v => v == null ? '–' : v.toLocaleString('ko-KR', { minimumFractionDigits: state.d, maximumFractionDigits: state.d });
 const pct = v => v == null ? '–' : `${v >= 0.0005 ? '+' : v <= -0.0005 ? '−' : ''}${Math.abs(v * 100).toFixed(1)}%`;
 const tone = v => v >= 0.0005 ? 'up' : v <= -0.0005 ? 'down' : '';
@@ -74,7 +77,7 @@ function render({ toEnd = false } = {}) {
   const newest = [...box.querySelectorAll('.year')].at(-1).parentElement.offsetLeft - box.querySelector('th.name').offsetWidth;
   box.scrollLeft = toEnd ? (state.p === 'left' ? newest : box.scrollWidth) : box.scrollWidth - right; // 최근 달이 계속 보이도록 오른쪽 기준으로 유지
   if (key) box.querySelector(`[data-key="${key}"]`)?.focus();
-  drawChart($('chart'), data, state, nameOf, fmt);
+  chart();
   const text = C.encodeState(state);
   history.replaceState(null, '', text === C.encodeState(base) ? location.pathname + location.search : '#' + text);
   renderPanel(); renderNotes();
@@ -101,7 +104,7 @@ function renderPanel() {
   const rest = except => data.currencies.filter(c => !except.includes(c.code)).sort((a, b) => a.name.localeCompare(b.name, 'ko')).map(c => [c.code, `${c.name} ${c.code}`]);
   fill('f-add', [['', '국가 선택'], ...rest(state.c)], '');
   $('f-x').checked = state.x;
-  $('f-g').replaceChildren(...state.g.map(code => { const k = h('i', { className: 'key' }); k.style.background = colorOf(code, state.g); return h('button', { type: 'button', title: '그래프에서 빼기', onclick: () => { state.g = state.g.filter(c => c !== code); render(); } }, k, `${nameOf(code)} ✕`); }));
+  $('f-g').replaceChildren(...state.g.map(code => { const k = h('i', { className: 'key' }); k.style.background = colorOf(code, state.g); return h('button', { type: 'button', title: '그래프에서 빼기', onclick: () => { state.g = state.g.filter(c => c !== code); render(); } }, k, `${chartName(code)} ✕`); }));
   fill('f-gadd', [['', state.g.length >= C.MAX_CHART ? `최대 ${C.MAX_CHART}개` : '통화 추가'], ...(state.g.includes(C.DXY) ? [] : [[C.DXY, '달러인덱스']]), ...rest(state.g)], '');
   $('f-gadd').disabled = state.g.length >= C.MAX_CHART;
 }
@@ -164,11 +167,11 @@ function bind() {
     box.style.cssText = 'display:block;position:absolute;visibility:hidden';
     const w = Math.max(...[...box.children].map(t => t.offsetWidth)); box.style.cssText = '';
     for (const t of box.children) t.style.zoom = Math.min(1, 1040 / w);
-    drawChart($('chart'), data, state, nameOf, fmt, { W: 1040, H: 200 });
+    chart({ W: 1040, H: 200 });
   });
-  addEventListener('afterprint', () => drawChart($('chart'), data, state, nameOf, fmt));
+  addEventListener('afterprint', () => chart());
   addEventListener('hashchange', () => { state = fromHash(); render({ toEnd: true }); });
-  let w = innerWidth; addEventListener('resize', () => { if (innerWidth !== w) { w = innerWidth; drawChart($('chart'), data, state, nameOf, fmt); } });
+  let w = innerWidth; addEventListener('resize', () => { if (innerWidth !== w) { w = innerWidth; chart(); } });
 }
 
 export function excel() {
