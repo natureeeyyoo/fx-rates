@@ -9,7 +9,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 MONTH = r"\d{4}(?:0[1-9]|1[0-2])"
 SHAPE = re.compile(
     rf"c=(?P<c>[A-Z]{{3}}(?:,[A-Z]{{3}})*)&b=(?:both|usd|krw)&r=(?:[1-9]|{MONTH}-{MONTH})"
-    r"&m=(?:(?:mom|qoq|yoy)(?:,(?:mom|qoq|yoy))*)?&a=(?:[qhy](?:,[qhy])*)?(?:&p=(?:mid|left|right))?&d=[0-4]&x=[01](?:&k=(?:krw|usd))?&g=(?P<g>(?:[A-Z]{3}(?:,[A-Z]{3})*)?)")
+    rf"&m=(?:(?:mom|qoq|yoy)(?:,(?:mom|qoq|yoy))*)?&a=(?:[qhy](?:,[qhy])*)?(?:&p=(?:mid|left|right))?&d=[0-4]&x=[01](?:&k=(?:krw|usd))?(?:&t=(?:same|all|[1-9]|{MONTH}-{MONTH}))?&g=(?P<g>(?:[A-Z]{{3}}(?:,[A-Z]{{3}})*)?)")
 
 
 def extract(body, codes):

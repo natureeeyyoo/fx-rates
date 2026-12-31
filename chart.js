@@ -1,4 +1,4 @@
-import { chartSeries, DXY } from './calc.js';
+import { chartSeries, chartRange, DXY } from './calc.js';
 const NS = 'http://www.w3.org/2000/svg';
 const el = (tag, attrs = {}, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
 const html = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -13,12 +13,28 @@ export function colorOf(code, chosen) {
 }
 
 function ticks(lo, hi) {
-  const raw = (hi - lo) / 4 || 1, p = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map(k => k * p).find(s => s >= raw);
+  if (hi === lo) { hi += 1; lo -= 1; } // 한 달만 고르면 모두 100
+  const raw = (hi - lo) / 4, p = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map(k => k * p).find(s => s >= raw);
   const out = []; for (let t = Math.floor(lo / step) * step; t < hi + step; t += step) out.push(+t.toFixed(8)); return out;
 }
 
-export function drawChart(root, data, state, nameOf, fmt, onBasis, size = {}) {
-  const focused = root.contains(document.activeElement) && document.activeElement.dataset.basis;
+function rangeControls(data, state, onChange) {
+  const select = (key, label, opts, value, change) => {
+    const e = html('select'); e.dataset.key = key; e.setAttribute('aria-label', label);
+    e.append(...opts.map(([v, t]) => { const o = html('option', '', t); o.value = v; return o; })); e.value = value; e.onchange = () => change(e.value); return e;
+  };
+  const years = [1, 2, 3, 5]; if (/^\d$/.test(state.t) && !years.includes(+state.t)) years.push(+state.t);
+  const custom = state.t.includes('-'), [from, to] = chartRange(data, state);
+  const out = [select('range', '그래프 기간', [['same', '표와 같은 기간'], ...years.sort().map(n => [String(n), `최근 ${n}개년`]), ['all', '전체 기간'], ['x', '직접 선택']], custom ? 'x' : state.t, v => onChange({ t: v === 'x' ? `${from}-${to}` : v }))];
+  if (custom) {
+    const months = Object.keys(data.months).sort().reverse().map(m => [m, ymText(m)]);
+    out.push(select('from', '그래프 시작 월', months, from, v => onChange({ t: `${v}-${v > to ? v : to}` })), '~', select('to', '그래프 끝 월', months, to, v => onChange({ t: `${v < from ? v : from}-${v}` })));
+  }
+  return out;
+}
+
+export function drawChart(root, data, state, nameOf, fmt, onChange, size = {}) {
+  const focused = root.contains(document.activeElement) && document.activeElement.dataset.key;
   root.replaceChildren();
   const { months, indexed, basis, series } = chartSeries(data, state);
   const live = series.filter(s => s.points.some(v => v != null));
@@ -28,13 +44,16 @@ export function drawChart(root, data, state, nameOf, fmt, onBasis, size = {}) {
   const unit = onlyDxy ? '' : basis === 'krw' ? ' · 원화 기준' : ' · 달러 기준';
   const head = html('div', 'chart-head'); root.append(head);
   head.append(html('h2', '', !live.length ? `${series.map(s => nameOf(s.code)).join('·')}: 이 기준으로 그릴 값이 없습니다` : indexed ? `환율 추이 (${ymText(months[0])} = 100${unit})` : `${nameOf(live[0].code)} 환율 추이${unit.replace(' · ', ', ')}`));
+  const tools = html('div', 'chart-tools'); head.append(tools);
   if (!onlyDxy) {
     const seg = html('div', 'seg');
     for (const [k, t] of [['krw', '원화 기준'], ['usd', '달러 기준']]) {
-      const b = html('button', '', t); b.type = 'button'; b.dataset.basis = k; b.setAttribute('aria-pressed', String(k === basis)); b.onclick = () => onBasis(k); seg.append(b);
+      const b = html('button', '', t); b.type = 'button'; b.dataset.basis = b.dataset.key = k; b.setAttribute('aria-pressed', String(k === basis)); b.onclick = () => onChange({ k }); seg.append(b);
     }
-    head.append(seg); if (focused) seg.querySelector(`[data-basis="${focused}"]`).focus();
+    tools.append(seg);
   }
+  tools.append(...rangeControls(data, state, onChange));
+  if (focused) tools.querySelector(`[data-key="${focused}"]`)?.focus();
   if (!live.length) return;
   if (live.length > 1) {
     const legend = html('div', 'legend');

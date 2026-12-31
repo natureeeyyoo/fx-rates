@@ -39,10 +39,18 @@ export default {
     eq(c.chartSeries(data, st('b=usd&k=krw&g=JPY&r=202401-202401')).series[0].points, [800]);
   },
   '그래프 기준이 없는 예전 링크는 표 기준을 따른다': () => { eq(st('b=usd').k, 'usd'); eq(st('b=both').k, 'krw'); eq(st('k=x').k, 'krw'); },
+  '그래프 기간은 표와 따로 고른다': () => {
+    const ms = t => c.chartSeries(data, st(t)).months;
+    eq(ms('r=202501-202502&t=same'), ['202501', '202502']);
+    eq(ms('r=202501-202502&t=202401-202403'), ['202401', '202402', '202403']);
+    eq(ms('r=1&t=all').length, 35);
+    eq(ms('r=2&t=1')[0], '202601');
+    eq(st('r=1').t, 'same'); eq(st('t=209901-209902').t, 'same');
+  },
   '위치가 없는 예전 링크는 기본 위치로 열린다': () => eq(st('c=USD&a=q').p, 'mid'),
   '분기 평균은 표시 기간과 무관하게 석 달 전체': () => eq(c.periods(data, st('r=202603-202603&a=q'))[1].months, ['202601', '202602', '202603']),
   '최근 2년은 달력 기준': () => eq(c.resolveRange(data, '2'), ['202501', '202611']),
-  '링크 왕복': () => { const t = 'c=JPY,USD&b=krw&r=202501-202606&m=&a=h&p=left&d=3&x=0&k=usd&g=DXY,USD'; eq(c.encodeState(st(t)), t); },
+  '링크 왕복': () => { const t = 'c=JPY,USD&b=krw&r=202501-202606&m=&a=h&p=left&d=3&x=0&k=usd&t=202402-202403&g=DXY,USD'; eq(c.encodeState(st(t)), t); },
   '손상된 링크는 기본값': () => {
     eq(st('c=ZZZ,<b>&b=x&r=202613-202601&m=foo&a=zz&p=top&d=99&g=NOPE'), st(''));
     eq(st('r=202701-202702').r, '2'); eq(st('c=USD,ZZZ,USD').c, ['USD']);

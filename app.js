@@ -1,6 +1,6 @@
 import * as C from './calc.js';
 import { drawChart, colorOf } from './chart.js';
-import { makeXlsx } from './xlsx.js';
+import { reportXlsx } from './report.js';
 
 const REPO = 'natureeeyyoo/fx-rates';
 const $ = id => document.getElementById(id);
@@ -12,7 +12,7 @@ const info = code => data.currencies.find(c => c.code === code);
 const nameOf = code => code === C.DXY ? '달러인덱스' : info(code).name;
 // 달러 기준 그래프에서 USD 계열은 원/달러이므로 표와 같이 '한국'으로 부른다.
 const chartName = code => code === 'USD' && state.k === 'usd' ? '한국' : nameOf(code);
-const chart = size => drawChart($('chart'), data, state, chartName, fmt, k => { state.k = k; render(); }, size);
+const chart = size => drawChart($('chart'), data, state, chartName, fmt, patch => { Object.assign(state, patch); render(); }, size);
 const fmt = v => v == null ? '–' : v.toLocaleString('ko-KR', { minimumFractionDigits: state.d, maximumFractionDigits: state.d });
 const pct = v => v == null ? '–' : `${v >= 0.0005 ? '+' : v <= -0.0005 ? '−' : ''}${Math.abs(v * 100).toFixed(1)}%`;
 const tone = v => v >= 0.0005 ? 'up' : v <= -0.0005 ? 'down' : '';
@@ -157,7 +157,7 @@ function bind() {
     try { await navigator.clipboard.writeText(url); toast('지금 화면의 링크를 복사했습니다.'); } catch { prompt('아래 링크를 복사하세요.', url); }
   };
   $('excel').onclick = () => {
-    const a = h('a', { href: URL.createObjectURL(excel()), download: `주요 통화 환율 추이_${C.latest(data)}.xlsx` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    const a = h('a', { href: URL.createObjectURL(excel()), download: `${C.latest(data).slice(0, 4)}년 ${+C.latest(data).slice(4)}월 주요 통화 환율 추이.xlsx` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
   $('print').onclick = () => print();
   addEventListener('beforeprint', () => {
@@ -174,22 +174,9 @@ function bind() {
   let w = innerWidth; addEventListener('resize', () => { if (innerWidth !== w) { w = innerWidth; chart(); } });
 }
 
+/** 원본 보고 양식. 소수 자릿수를 기본값에서 바꿨을 때만 그 값을 따른다 */
 export function excel() {
-  const { cols, groups } = model(C.periods(data, state)), rows = [];
-  const cell = (v, s) => v == null ? { v: '–', s: 'num' } : { v, s };
-  rows.push([{ v: '주요 통화 환율 추이', s: 'title' }], [{ v: $('basis-note').textContent, s: 'text' }]);
-  let year = ''; const top = [{ v: '구분', s: 'head' }], sub = [{ v: '', s: 'head' }];
-  for (const { p, cmps } of cols) {
-    top.push({ v: p.year === year ? '' : `${p.year}년`, s: 'head' }, ...cmps.map(() => ({ v: '', s: 'head' }))); year = p.year;
-    sub.push({ v: headText(p), s: 'head' }, ...cmps.map(k => ({ v: CMP[k], s: 'head' })));
-  }
-  rows.push(top, sub);
-  for (const g of groups) {
-    if (g.rows[0]?.code !== C.DXY) rows.push([{ v: g.title, s: 'group' }]);
-    for (const r of g.rows) rows.push([{ v: r.sub ? `${r.name} (${r.sub})` : r.name, s: 'text' }, ...r.cells.flatMap((c, i) => [cell(c.v, cols[i].p.type === 'm' ? 'num' : partial(c, cols[i].p) ? 'part' : 'avg'), ...c.cmp.map(v => cell(v, 'pct'))])]);
-  }
-  rows.push([], ...[...$('notes').children].map(p => [{ v: p.textContent, s: 'text' }]));
-  return makeXlsx(rows, { decimals: state.d, freezeRow: 4, sheet: '환율 추이' });
+  return reportXlsx(model(C.periods(data, state)), { latest: C.latest(data), pending, partial, decimals: state.d === base.d ? null : state.d });
 }
 
 try {

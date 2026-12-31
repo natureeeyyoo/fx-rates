@@ -9,6 +9,6 @@ https://natureeeyyoo.github.io/fx-rates/
 - **기본 화면 바꾸기:** 사이트에서 조정 > "기본 화면으로 저장(관리자)" > 열린 양식을 제출. 저장소 주인이 올린 것만 반영된다.
 
 ## 파일
-`scripts/fetch_rates.py` 수집·검사, `calc.js` 계산·링크, `app.js` 화면, `chart.js` 그래프, `xlsx.js` 엑셀 받기
+`scripts/fetch_rates.py` 수집·검사, `calc.js` 계산·링크, `app.js` 화면, `chart.js` 그래프, `report.js` 엑셀 받기 양식, `xlsx.js` 엑셀 파일 작성
 
 테스트: `python -m unittest discover -s tests`, `node --test tests/calc.test.mjs`

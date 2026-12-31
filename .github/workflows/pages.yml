@@ -62,8 +62,8 @@ jobs:
         run: |
           V=$(git rev-parse --short HEAD)
           sed -i -E "s/(app\.js|style\.css)\"/\1?v=$V\"/" index.html
-          sed -i -E "s#(from '\./[a-z]+\.js)'#\1?v=$V'#" app.js chart.js
-          grep -q "app.js?v=$V" index.html && grep -q "style.css?v=$V" index.html && [ "$(grep -c "?v=$V'" app.js)" = 3 ] && grep -q "calc.js?v=$V" chart.js
+          sed -i -E "s#(from '\./[a-z]+\.js)'#\1?v=$V'#" app.js chart.js report.js
+          grep -q "app.js?v=$V" index.html && grep -q "style.css?v=$V" index.html && [ "$(grep -c "?v=$V'" app.js)" = 3 ] && grep -q "calc.js?v=$V" chart.js && grep -q "xlsx.js?v=$V" report.js
       - uses: actions/upload-pages-artifact@v4
         with:
           path: .
