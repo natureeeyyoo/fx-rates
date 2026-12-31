@@ -1,0 +1,12 @@
+name: 기본 화면 저장
+description: 사이트의 "기본 화면으로 저장" 버튼이 채워 주는 양식입니다. 저장소 주인이 올린 것만 반영됩니다.
+title: 기본 화면 저장
+labels: ["기본화면"]
+body:
+  - type: input
+    id: view
+    attributes:
+      label: 화면 설정
+      description: 자동으로 채워집니다. 고치지 말고 아래 제출(Create) 버튼을 누르세요. 1~2분 뒤 사이트에 반영됩니다.
+    validations:
+      required: true

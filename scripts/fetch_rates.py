@@ -93,3 +93,88 @@ def fetch_page(ym):
 
 def fetch_month(ym):
     return parse(fetch_page(ym), ym)[0]
+
+
+def fetch_dxy(first, last):
+    """일별 종가의 월평균. 끝까지 채워진 달만 돌려준다."""
+    p1 = dt.datetime.strptime(first, "%Y%m").replace(tzinfo=dt.timezone.utc)
+    p2 = dt.datetime.strptime(month_range(last)[1], "%Y%m%d").replace(tzinfo=dt.timezone.utc) + dt.timedelta(days=1)
+    url = f"{YAHOO}?interval=1d&period1={int(p1.timestamp())}&period2={int(p2.timestamp())}"
+    result = json.loads(_open(urllib.request.Request(url, headers={"User-Agent": UA})))["chart"]["result"][0]
+    return dxy_monthly(result["timestamp"], result["indicators"]["quote"][0]["close"], first, last)
+
+
+def dxy_monthly(stamps, closes, first, last):
+    days = {}
+    for t, c in zip(stamps, closes):
+        if c is not None:
+            days[dt.datetime.fromtimestamp(t, dt.timezone.utc).strftime("%Y%m%d")] = c
+    out = {}
+    for ym in months_between(first, last):
+        got = [v for d, v in days.items() if d.startswith(ym)]
+        if len(got) >= 17:
+            out[ym] = round(sum(got) / len(got), 2)
+    return out
+
+
+def validate(ym, new, prev, accept_moves=False):
+    """이상하면 DataError. prev는 직전 달의 {코드: 값}."""
+    missing = sorted(set(prev) - set(new))
+    if len(new) < 40 or (missing and not accept_moves):
+        raise DataError(f"{ym}: 통화 누락 {missing} (받은 통화 {len(new)}개). 고시가 중단된 통화라면 accept_moves로 다시 실행")
+    if any(v <= 0 for v in new.values()):
+        raise DataError(f"{ym}: 0 이하 환율")
+    moves = [f"{c} {prev[c]}→{v}" for c, v in new.items()
+             if c in prev and abs(v / prev[c] - 1) > MAX_MOVE and abs(v - prev[c]) > 0.05]
+    if moves and not accept_moves:
+        raise DataError(f"{ym}: 전월 대비 {MAX_MOVE:.0%} 초과 변동 {moves}. 맞는 값이면 accept_moves로 다시 실행")
+
+
+def merge(data, months, names, dxy, now):
+    """바뀐 것이 있을 때만 updated를 고친다. (새 data, 변경 여부)"""
+    out = {**data, "months": dict(sorted({**data["months"], **months}.items())),
+           "dxy": dict(sorted({**dxy, **data["dxy"]}.items()))}
+    if names:
+        out["currencies"] = [{"code": c, "name": n, "unit": 100 if c in PER_100 else 1} for c, n in names.items()]
+    changed = any(out[k] != data[k] for k in ("months", "dxy", "currencies"))
+    if changed:
+        out["updated"] = now.strftime("%Y-%m-%d %H:%M")
+    return out, changed
+
+
+def update(path, today, now, last=None, accept_moves=False):
+    data = json.loads(path.read_text("utf-8")) if path.exists() else \
+        {"updated": None, "currencies": [], "months": {}, "dxy": {}}
+    last = last or target_month(today)
+    first_run = not data["months"]
+    todo = [m for m in months_between(FIRST, last) if m not in data["months"]]
+    if last not in todo:
+        todo.append(last)  # 이미 받은 달도 다시 확인한다
+    with ThreadPoolExecutor(4) as pool:
+        got = dict(zip(todo, pool.map(lambda m: parse(fetch_page(m), m), todo)))
+    months = {}
+    for ym in todo:
+        prev_keys = [m for m in {**data["months"], **months} if m < ym]
+        prev = {**data["months"], **months}[max(prev_keys)] if prev_keys else {}
+        validate(ym, got[ym][0], prev, accept_moves or first_run)
+        months[ym] = got[ym][0]
+    dxy, need = {}, [m for m in months_between(FIRST, target_month(today)) if m not in data["dxy"]]
+    if need:
+        try:
+            dxy = fetch_dxy(need[0], need[-1])
+        except Exception as e:  # 달러인덱스 실패가 환율 갱신을 막지 않는다
+            print(f"::warning::달러인덱스 수집 실패, 다음 실행 때 다시 시도: {e}")
+    data, changed = merge(data, months, got[last][1], dxy, now)
+    if changed:
+        path.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace('},"', '},\n"') + "\n", "utf-8", newline="\n")
+    print(f"{last} 확인, 변경 {'있음' if changed else '없음'}, 환율 {len(data['months'])}개월, 달러인덱스 {len(data['dxy'])}개월")
+    return changed
+
+
+if __name__ == "__main__":
+    now = dt.datetime.now(KST)
+    through = next((a.split("=")[1] for a in sys.argv if a.startswith("--through=")), None)
+    try:
+        update(DATA, now.date(), now, through, "--accept-moves" in sys.argv)
+    except DataError as e:
+        sys.exit(f"::error::{e}")

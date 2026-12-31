@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>주요 통화 환율 추이</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>주요 통화 환율 추이</h1>
+    <p id="basis-note">하나은행 월평균 매매기준율(최초고시)</p>
+  </div>
+  <div class="actions">
+    <button id="adjust" class="primary" aria-expanded="false" aria-controls="panel">조정</button>
+    <button id="share">링크 복사</button>
+    <button id="excel">엑셀 받기</button>
+    <button id="print">인쇄</button>
+  </div>
+</header>
+<section id="panel" class="panel" hidden aria-label="표 조정">
+  <div class="field"><span>기준</span><div class="seg" id="f-b"></div></div>
+  <div class="field"><span>기간</span><div class="inline"><select id="f-r" aria-label="기간"></select><span id="range" class="inline"><select id="f-from" aria-label="시작 월"></select> ~ <select id="f-to" aria-label="끝 월"></select></span></div></div>
+  <div class="field"><span>비교</span><div class="seg" id="f-m"></div></div>
+  <div class="field"><span>평균</span><div class="seg" id="f-a"></div></div>
+  <div class="field"><span>소수 자릿수</span><select id="f-d" aria-label="소수 자릿수"></select></div>
+  <div class="field"><span>국가 추가</span><select id="f-add" aria-label="국가 추가"></select></div>
+  <div class="field wide"><span>그래프</span><div class="inline"><label class="check"><input type="checkbox" id="f-x"> 표시</label><div class="chips" id="f-g"></div><select id="f-gadd" aria-label="그래프에 추가"></select></div></div>
+  <p class="help">표의 ⠿를 끌거나 ▲▼를 누르면 순서가 바뀌고, ✕를 누르면 숨겨집니다.</p>
+  <div class="field-end"><button id="reset">기본 화면으로 되돌리기</button><button id="save">기본 화면으로 저장(관리자)</button></div>
+</section>
+<main>
+  <p id="status" role="status">불러오는 중…</p>
+  <section id="chart" hidden></section>
+  <div id="table" class="scroll" tabindex="0" role="region" aria-label="환율 표"></div>
+  <div id="print-tables"></div>
+  <footer id="notes"></footer>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
