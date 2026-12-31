@@ -1,8 +1,8 @@
 // 화면과 무관한 계산과 상태 처리. data = data/rates.json 내용.
 export const DXY = 'DXY';
 export const MAX_CHART = 6;
-export const DEFAULT_VIEW = 'c=TRY,USD,BRL,CNY,JPY,EUR,CZK,CHF,RUB,INR,MXN&b=both&r=2&m=yoy&a=q,y&d=2&x=1&g=USD,EUR,JPY,CNY';
-const BASES = ['both', 'usd', 'krw'], CMPS = ['mom', 'qoq', 'yoy'], AVGS = ['q', 'h', 'y'];
+export const DEFAULT_VIEW = 'c=TRY,USD,BRL,CNY,JPY,EUR,CZK,CHF,RUB,INR,MXN&b=both&r=2&m=yoy&a=q,y&p=mid&d=2&x=1&g=USD,EUR,JPY,CNY';
+const BASES = ['both', 'usd', 'krw'], CMPS = ['mom', 'qoq', 'yoy'], AVGS = ['q', 'h', 'y'], PLACES = ['mid', 'left', 'right'];
 
 export function shift(ym, n) {
   const i = +ym.slice(0, 4) * 12 + +ym.slice(4) - 1 + n;
@@ -53,7 +53,7 @@ export function resolveRange(data, r) {
   return r.split('-');
 }
 
-/** 표의 열이 되는 기간 목록 */
+/** 표의 열이 되는 기간 목록. 평균 칸은 state.p에 따라 해당 월 뒤(mid) 또는 각 연도의 맨 왼쪽·오른쪽에 모은다 */
 export function periods(data, state) {
   const [from, to] = resolveRange(data, state.r), out = [];
   for (let m = from; m <= to; m = shift(m, 1)) {
@@ -68,11 +68,13 @@ export function periods(data, state) {
     add('h', 6, no => no === 1 ? '상반기' : '하반기');
     add('y', 12, () => '연평균');
   }
-  return out;
+  if (state.p === 'mid') return out;
+  const rank = p => p.type === 'm' ? 0 : (state.p === 'left' ? -4 : 1) + AVGS.indexOf(p.type);
+  return out.sort((a, b) => a.year - b.year || rank(a) - rank(b)); // 같은 순위는 시간 순서 유지
 }
 
 export function encodeState(s) {
-  return `c=${s.c.join(',')}&b=${s.b}&r=${s.r}&m=${s.m.join(',')}&a=${s.a.join(',')}&d=${s.d}&x=${s.x ? 1 : 0}&g=${s.g.join(',')}`;
+  return `c=${s.c.join(',')}&b=${s.b}&r=${s.r}&m=${s.m.join(',')}&a=${s.a.join(',')}&p=${s.p}&d=${s.d}&x=${s.x ? 1 : 0}&g=${s.g.join(',')}`;
 }
 
 /** 잘못된 항목은 버리고 base 값으로 채운다 */
@@ -96,6 +98,7 @@ export function decodeState(text, data, base = null) {
     r: one('r', okRange),
     m: list('m', v => CMPS.includes(v), true),
     a: list('a', v => AVGS.includes(v), true),
+    p: one('p', v => PLACES.includes(v)),
     d: +one('d', v => /^[0-4]$/.test(v)),
     x: q.has('x') ? q.get('x') === '1' : fb?.x ?? true,
     g: list('g', c => known.has(c) || c === DXY, true).slice(0, MAX_CHART),

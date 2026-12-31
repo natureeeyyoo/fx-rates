@@ -10,7 +10,7 @@ body = lambda v: f"### 화면 설정\n\n{v}\n"
 
 class SaveView(unittest.TestCase):
     def test_accepts_site_format(self):
-        for v in (OK, "c=USD&b=krw&r=202501-202612&m=&a=&d=0&x=0&g="):
+        for v in (OK, OK.replace("&d=", "&p=left&d="), "c=USD&b=krw&r=202501-202612&m=&a=&d=0&x=0&g="):
             self.assertEqual(extract(body(v), CODES), v)
 
     def test_current_default_is_valid(self):
@@ -19,7 +19,7 @@ class SaveView(unittest.TestCase):
         self.assertEqual(extract(body(v), codes), v)
 
     def test_rejects(self):
-        for v in ("", OK + "&z=1", OK.replace("USD,JPY", "USD,ZZZ"), OK.replace("r=2", "r=202613-202701"), "<script>"):
+        for v in ("", OK + "&z=1", OK.replace("&d=", "&p=top&d="), OK.replace("USD,JPY", "USD,ZZZ"), OK.replace("r=2", "r=202613-202701"), "<script>"):
             with self.assertRaises(ValueError):
                 extract(body(v), CODES)
 

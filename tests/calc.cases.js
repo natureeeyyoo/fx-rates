@@ -26,11 +26,19 @@ export default {
   '비교 대상이 없으면 비운다': () => eq(c.compare(data, 'USD', 'krw', per('m', ['202401']), 'yoy'), null),
   '비교는 맞는 칸에만': () => { eq(c.comparisonsFor('m', ['mom', 'qoq', 'yoy']), ['mom', 'yoy']); eq(c.comparisonsFor('y', ['mom', 'qoq', 'yoy']), ['yoy']); },
   '열 순서와 진행 중 기간': () => eq(c.periods(data, st('r=202610-202611&a=q,h,y')).map(p => p.key), ['202610', '202611', '2026q4', '2026h2', '2026y1']),
+  '평균 칸을 각 연도의 왼쪽·오른쪽에 모은다': () => {
+    const keys = p => c.periods(data, st(`r=202511-202602&a=q,y&p=${p}`)).map(x => x.key);
+    eq(keys('mid'), ['202511', '202512', '2025q4', '2025y1', '202601', '202602', '2026q1', '2026y1']);
+    eq(keys('left'), ['2025q4', '2025y1', '202511', '202512', '2026q1', '2026y1', '202601', '202602']);
+    eq(keys('right'), ['202511', '202512', '2025q4', '2025y1', '202601', '202602', '2026q1', '2026y1']);
+    eq(c.periods(data, st('r=202501-202506&a=q,h&p=right')).map(x => x.key).slice(-3), ['2025q1', '2025q2', '2025h1']);
+  },
+  '위치가 없는 예전 링크는 기본 위치로 열린다': () => eq(st('c=USD&a=q').p, 'mid'),
   '분기 평균은 표시 기간과 무관하게 석 달 전체': () => eq(c.periods(data, st('r=202603-202603&a=q'))[1].months, ['202601', '202602', '202603']),
   '최근 2년은 달력 기준': () => eq(c.resolveRange(data, '2'), ['202501', '202611']),
-  '링크 왕복': () => { const t = 'c=JPY,USD&b=krw&r=202501-202606&m=&a=h&d=3&x=0&g=DXY,USD'; eq(c.encodeState(st(t)), t); },
+  '링크 왕복': () => { const t = 'c=JPY,USD&b=krw&r=202501-202606&m=&a=h&p=left&d=3&x=0&g=DXY,USD'; eq(c.encodeState(st(t)), t); },
   '손상된 링크는 기본값': () => {
-    eq(st('c=ZZZ,<b>&b=x&r=202613-202601&m=foo&a=zz&d=99&g=NOPE'), st(''));
+    eq(st('c=ZZZ,<b>&b=x&r=202613-202601&m=foo&a=zz&p=top&d=99&g=NOPE'), st(''));
     eq(st('r=202701-202702').r, '2'); eq(st('c=USD,ZZZ,USD').c, ['USD']);
   },
   '순서 이동': () => { eq(c.move(['a', 'b', 'c'], 2, 0), ['c', 'a', 'b']); eq(c.move(['a', 'b'], 0, -1), ['a', 'b']); },

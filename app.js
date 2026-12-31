@@ -4,7 +4,7 @@ import { makeXlsx } from './xlsx.js';
 
 const REPO = 'natureeeyyoo/fx-rates';
 const $ = id => document.getElementById(id);
-const CMP = { mom: '전월비', qoq: 'QoQ', yoy: 'YoY' }, AVG = { q: '분기', h: '반기', y: '연' }, BASIS = { both: '모두', usd: '달러', krw: '원화' };
+const CMP = { mom: '전월비', qoq: 'QoQ', yoy: 'YoY' }, AVG = { q: '분기', h: '반기', y: '연' }, PLACE = { left: '왼쪽', mid: '중간', right: '오른쪽' }, BASIS = { both: '모두', usd: '달러', krw: '원화' };
 let data, state, base, editing = false;
 
 const h = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const k in props) k in e && k !== 'list' ? e[k] = props[k] : e.setAttribute(k, props[k]); e.append(...kids); return e; };
@@ -70,7 +70,9 @@ function render({ toEnd = false } = {}) {
   const box = $('table'), right = box.scrollWidth - box.scrollLeft, key = document.activeElement?.dataset?.key, ps = C.periods(data, state);
   box.replaceChildren(buildTable(ps, editing));
   box.style.setProperty('--name', `${box.querySelector('th.name').offsetWidth + 8}px`);
-  box.scrollLeft = toEnd ? box.scrollWidth : box.scrollWidth - right; // 최근 달이 계속 보이도록 오른쪽 기준으로 유지
+  // 평균이 왼쪽이면 최근 연도의 첫 칸부터, 아니면 맨 오른쪽(최근)부터 보여 준다.
+  const newest = [...box.querySelectorAll('.year')].at(-1).parentElement.offsetLeft - box.querySelector('th.name').offsetWidth;
+  box.scrollLeft = toEnd ? (state.p === 'left' ? newest : box.scrollWidth) : box.scrollWidth - right; // 최근 달이 계속 보이도록 오른쪽 기준으로 유지
   if (key) box.querySelector(`[data-key="${key}"]`)?.focus();
   drawChart($('chart'), data, state, nameOf, fmt);
   const text = C.encodeState(state);
@@ -78,9 +80,9 @@ function render({ toEnd = false } = {}) {
   renderPanel(); renderNotes();
 }
 
-function seg(id, options, isOn, click) {
+function seg(id, options, isOn, click, opts) {
   const key = document.activeElement?.dataset?.key;
-  $(id).replaceChildren(...Object.entries(options).map(([k, t]) => h('button', { type: 'button', textContent: t, 'aria-pressed': String(isOn(k)), 'data-key': `${id}-${k}`, onclick: () => { click(k); render(); } })));
+  $(id).replaceChildren(...Object.entries(options).map(([k, t]) => h('button', { type: 'button', textContent: t, 'aria-pressed': String(isOn(k)), 'data-key': `${id}-${k}`, onclick: () => { click(k); render(opts); } })));
   if (key?.startsWith(id)) $(id).querySelector(`[data-key="${key}"]`)?.focus();
 }
 const fill = (id, opts, value) => { $(id).replaceChildren(...opts.map(([v, t]) => h('option', { value: v, textContent: t }))); if (value != null) $(id).value = value; };
@@ -90,6 +92,7 @@ function renderPanel() {
   seg('f-b', BASIS, k => state.b === k, k => state.b = k);
   seg('f-m', CMP, k => state.m.includes(k), k => state.m = toggle(state.m, k, Object.keys(CMP)));
   seg('f-a', AVG, k => state.a.includes(k), k => state.a = toggle(state.a, k, Object.keys(AVG)));
+  seg('f-p', PLACE, k => state.p === k, k => state.p = k, { toEnd: true });
   const custom = state.r.includes('-'), months = Object.keys(data.months).sort().reverse().map(m => [m, ymText(m)]);
   fill('f-r', [['1', '최근 1개년'], ['2', '최근 2개년'], ['3', '최근 3개년'], ['4', '최근 4개년'], ...(/^[5-9]$/.test(state.r) ? [[state.r, `최근 ${state.r}개년`]] : []), ['x', '직접 선택']], custom ? 'x' : state.r);
   const [from, to] = C.resolveRange(data, state.r);
